@@ -8,6 +8,7 @@
 ├── transcripts/  提取的纯文本（_extracted.txt / _timestamped.txt）
 ├── notes/        AI 整理后的笔记和总结
 ├── scripts/      工具脚本
+│   ├── audio_to_text.sh         通用音频转写(参数化,支持通配符)
 │   ├── extract_subtitles.py   字幕提取（支持 .json/.srt/.txt）
 │   ├── asr_transcribe.py      语音转文字（硅基流动 ASR）
 │   ├── llm_summarize.py       入口包装器（无人值守批量用）
@@ -19,9 +20,7 @@
 │       ├── merger.py          树状递归合并（Tree Summarization）
 │       ├── telemetry.py       Token 消费遥测与财报
 │       └── cli.py             命令行入口与 ASR 清洗
-├── .agents/      Agent Skill 配置
-├── README.md
-└── 字幕整理总结Prompt模板.md
+├── .env.example                环境变量模板
 ```
 
 ---
