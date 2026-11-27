@@ -5,11 +5,12 @@
 特性：去除滑动窗口重复行 + 按时间间隔/标点分段
 
 用法：
-  python extract_subtitles.py video.json              # → video_extracted.txt
+  python extract_subtitles.py video.json              # → ./video_extracted.txt
+  python extract_subtitles.py video.json --output-dir transcripts
   python extract_subtitles.py video.json --timestamp  # → video_timestamped.txt
   python extract_subtitles.py video.json -o out.txt
   python extract_subtitles.py                         # 批量处理当前目录
-  python extract_subtitles.py --dir /path/to/dir
+  python extract_subtitles.py --dir raw/ --output-dir transcripts
   python extract_subtitles.py video.json --force
   python extract_subtitles.py video.json --gap 3.0    # 调整分段时间间隔（秒）
 """
@@ -262,9 +263,10 @@ def render(groups: list[list[Segment]], keep_timestamp: bool) -> str:
 
 # ── 主逻辑 ────────────────────────────────────────────────────────────────────
 
-def output_path(src: Path, keep_timestamp: bool) -> Path:
+def output_path(src: Path, keep_timestamp: bool, output_dir: Optional[Path] = None) -> Path:
     suffix = "_timestamped.txt" if keep_timestamp else "_extracted.txt"
-    return Path.cwd() / (src.stem + suffix)
+    base_dir = output_dir if output_dir else Path.cwd()
+    return base_dir / (src.stem + suffix)
 
 
 def process(src: Path, dst: Path, keep_timestamp: bool, force: bool, gap: float):
@@ -284,14 +286,16 @@ def process(src: Path, dst: Path, keep_timestamp: bool, force: bool, gap: float)
     groups = segment(segs, gap)
     text   = render(groups, keep_timestamp)
 
+    dst.parent.mkdir(parents=True, exist_ok=True)
     dst.write_text(text, encoding="utf-8")
-    print(f"  完成：{src.name} → {dst.name}  ({len(segs)} 句 / {len(groups)} 段)")
+    print(f"  完成：{src.name} → {dst}  ({len(segs)} 句 / {len(groups)} 段)")
 
 
 def main():
     parser = argparse.ArgumentParser(description="字幕文件文本提取工具")
     parser.add_argument("input", nargs="?",    help="输入文件（.json/.srt/.txt）")
     parser.add_argument("-o", "--output",      help="指定输出路径")
+    parser.add_argument("--output-dir", type=Path, help="输出目录（未指定 -o 时生效，默认当前目录）")
     parser.add_argument("--dir",  default=".", help="批量处理目录（无 input 时生效）")
     parser.add_argument("--timestamp", action="store_true", help="保留时间戳")
     parser.add_argument("--force",     action="store_true", help="覆盖已存在文件")
@@ -301,7 +305,7 @@ def main():
 
     if args.input:
         src = Path(args.input)
-        dst = Path(args.output) if args.output else output_path(src, args.timestamp)
+        dst = Path(args.output) if args.output else output_path(src, args.timestamp, args.output_dir)
         process(src, dst, args.timestamp, args.force, args.gap)
     else:
         directory = Path(args.dir)
@@ -319,7 +323,7 @@ def main():
             sys.exit(0)
         print(f"找到 {len(files)} 个文件，开始处理...")
         for f in files:
-            process(f, output_path(f, args.timestamp), args.timestamp, args.force, args.gap)
+            process(f, output_path(f, args.timestamp, args.output_dir), args.timestamp, args.force, args.gap)
         print("批量处理完成！")
 
 

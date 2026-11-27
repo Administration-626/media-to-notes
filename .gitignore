@@ -1,15 +1,29 @@
 # 忽略原始大文件和临时文件
 raw/
 transcripts/
+local_file/
+*.part
+*.tmp
+
+# 忽略本地静态 FFmpeg 二进制（按需在本地保留，不纳入 Git 跟踪）
+scripts/ffmpeg
+
+# 忽略本地外部技能符号链接
+.agents/skills/qian-jing
+
+# 忽略专题校验原始日志与外部技能历史快照（保留在本地，不纳入 Git 跟踪）
+projects/qian-jing/snapshots/
+projects/qian-jing/validation/
 
 # 忽略环境变量和 API Key 等机密信息
 .env
 .env.local
 .env.*.local
 
-# 忽略 Python 缓存和虚拟环境
+# 忽略 Python 缓存、工具缓存和虚拟环境
 __pycache__/
 *.pyc
+.ruff_cache/
 .venv/
 venv/
 env/
