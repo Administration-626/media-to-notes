@@ -2,6 +2,7 @@
 """从公开 B 站页面接口下载单个视频的音频流。"""
 
 import argparse
+import json
 import re
 import shutil
 import subprocess
@@ -37,7 +38,8 @@ def safe_name(value: str) -> str:
     return value[:120] or "bilibili_video"
 
 
-def get_audio(value: str, page: int) -> tuple[str, str, str]:
+def get_video_page(value: str, page: int) -> tuple[str, str, int]:
+    """查询公开视频页信息，返回 (bvid, safe_title, cid)。"""
     bvid = extract_bvid(value)
     view = api_json("https://api.bilibili.com/x/web-interface/view", {"bvid": bvid})
     pages = view.get("pages") or []
@@ -47,6 +49,26 @@ def get_audio(value: str, page: int) -> tuple[str, str, str]:
     cid = page_data.get("cid") or view.get("cid")
     if not cid:
         raise RuntimeError("没有找到视频 CID")
+    title = page_data.get("part") or view.get("title") or bvid
+    return bvid, safe_name(title), int(cid)
+
+
+def get_public_subtitle_url(bvid: str, cid: int) -> str:
+    """查询公开接口可用字幕地址；无可用字幕时返回空字符串。"""
+    try:
+        data = api_json("https://api.bilibili.com/x/player/v2", {"bvid": bvid, "cid": cid})
+    except Exception:
+        return ""
+    subtitles = (data.get("subtitle") or {}).get("subtitles") or []
+    for item in subtitles:
+        url = item.get("subtitle_url") or ""
+        if url:
+            return f"https:{url}" if url.startswith("//") else url
+    return ""
+
+
+def get_audio(value: str, page: int) -> tuple[str, str, str]:
+    bvid, title, cid = get_video_page(value, page)
 
     play = api_json(
         "https://api.bilibili.com/x/player/playurl",
@@ -62,8 +84,7 @@ def get_audio(value: str, page: int) -> tuple[str, str, str]:
         url = backups[0] if backups else ""
     if not url:
         raise RuntimeError("音频流缺少下载地址")
-    title = page_data.get("part") or view.get("title") or bvid
-    return bvid, safe_name(title), url
+    return bvid, title, url
 
 
 def download(url: str, output: Path, force: bool) -> None:
@@ -120,11 +141,29 @@ def main() -> None:
     parser.add_argument("--page", type=int, default=1, help="分P编号，默认 1")
     parser.add_argument("--remux", action="store_true", help="下载后转封装为 .m4a 并清理中间 .m4s")
     parser.add_argument("--force", action="store_true", help="覆盖已有文件")
+    parser.add_argument("--meta-json", action="store_true", help="仅输出视频元数据与公开字幕地址 JSON")
     args = parser.parse_args()
+
+    if args.meta_json:
+        bvid, title, cid = get_video_page(args.url, args.page)
+        subtitle_url = get_public_subtitle_url(bvid, cid)
+        print(
+            json.dumps(
+                {"bvid": bvid, "title": title, "cid": cid, "subtitle_url": subtitle_url},
+                ensure_ascii=False,
+            )
+        )
+        return
 
     bvid, title, url = get_audio(args.url, args.page)
     output = Path(args.output) if args.output else Path(args.output_dir) / f"{title}_{bvid}.m4s"
     print(f"视频：{title}\n音频：{output}")
+    if args.remux and output.suffix.lower() == ".m4s":
+        remux_target = output.with_suffix(".m4a")
+        if remux_target.exists() and remux_target.stat().st_size > 0 and not args.force:
+            output.unlink(missing_ok=True)
+            print(f"目标文件已存在，跳过下载与转封装：{remux_target}")
+            return
     download(url, output, args.force)
     if args.remux and output.suffix.lower() == ".m4s":
         remux_to_m4a(output, args.force)

@@ -16,6 +16,7 @@
 │   └── videos/                         单集/合集视频笔记
 ├── scripts/                            通用音视频与字幕处理工具链
 │   ├── download_bilibili_audio.py      从公开 B 站接口下载单个视频音频流（可选 --remux 转封装为 .m4a）
+│   ├── bilibili_to_text.sh             B 站链接一键转文本（优先提取公开字幕，否则下载转封装并分段 ASR）
 │   ├── extract_subtitles.py            字幕提取与去重分段（支持 .json/.srt/.txt）
 │   ├── audio_to_text.sh                通用音视频分段转写（调用 ffmpeg 与 asr_transcribe.py）
 │   ├── asr_transcribe.py               语音转文字（支持 --timestamp / --workers / --merge）
@@ -50,15 +51,13 @@ set -a; source .env; set +a
 
 ---
 
-## 路径 0：从 B 站链接获取音频流
+## 路径 0：从 B 站链接一键获取文本或音频流
 
 ```bash
-# 默认下载 .m4s（audio_to_text.sh 可直接处理）
-python3 scripts/download_bilibili_audio.py \
-  "https://www.bilibili.com/video/BVxxxxxxxxxxx/" \
-  --output-dir raw
+# 一键流程：优先提取公开字幕；无可用字幕时自动下载转封装为 .m4a 并调用 .env 中的 ASR 分段转写
+scripts/bilibili_to_text.sh "https://www.bilibili.com/video/BVxxxxxxxxxxx/"
 
-# 如需直接得到 .m4a 并清理中间 .m4s，可加 --remux
+# 如需仅下载音频流（默认 .m4s；加 --remux 转封装为 .m4a 并清理中间 .m4s）
 python3 scripts/download_bilibili_audio.py \
   "https://www.bilibili.com/video/BVxxxxxxxxxxx/" \
   --output-dir raw --remux

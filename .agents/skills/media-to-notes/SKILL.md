@@ -21,15 +21,23 @@ description: 音视频与字幕解析整理工作流（media-to-notes）。当�
 
 ## 路径 0：用户只提供 B 站链接
 
-先尝试读取页面公开信息和字幕；字幕缺失、受限或质量不足时，直接下载音频：
+优先使用一键入口脚本（自动探测公开字幕；有可用字幕时走路径 A，否则自动下载转封装为 `.m4a` 并加载 `.env` 执行分段 ASR）：
+
+```bash
+scripts/bilibili_to_text.sh "https://www.bilibili.com/video/BVxxxxxxxxxxx/"
+# 长视频需要提高并发或跳过时间轴时：
+scripts/bilibili_to_text.sh --workers 3 --no-timestamp "https://www.bilibili.com/video/BVxxxxxxxxxxx/"
+```
+
+如需分步手动下载音频，也可以直接调用底层脚本（只使用 B 站公开页面接口，不保存 Cookie）：
 
 ```bash
 python scripts/download_bilibili_audio.py \
   "https://www.bilibili.com/video/BVxxxxxxxxxxx/" \
-  --output-dir raw
+  --output-dir raw --remux
 ```
 
-脚本只使用 B 站公开页面接口，不保存 Cookie。默认下载为 `.m4s`（`audio_to_text.sh` 可直接读取）；如需转封装为 `.m4a` 并清理中间 `.m4s`，可加 `--remux` 参数，或手工执行：
+不加 `--remux` 时默认下载为 `.m4s`（`audio_to_text.sh` 可直接读取）；如需手动转封装为 `.m4a`，可执行：
 
 ```bash
 scripts/ffmpeg -y -i raw/视频名.m4s -vn -c:a copy raw/视频名.m4a
@@ -160,9 +168,27 @@ python scripts/asr_transcribe.py \
 - 单文件：时长 ≤ 1小时，大小 ≤ 50MB
 - 超出大小或时长较长：必须先分割，再用 `audio_to_text.sh` 或 `asr_transcribe.py --merge` 合并
 - `TeleSpeechASR`：普通话效果最佳
-- 备选模型：`FunAudioLLM/SenseVoiceSmall`（中英混合效果好）
-- 免费 Rate Limit 具体数字：登录控制台 → 模型广场 → TeleSpeechASR 查看
+- 备选模型：`XingChenAGI/XingChenASR-V3.2-Ultra`（支持中英及多方言混说与 `verbose_json` 时间戳；`FunAudioLLM/SenseVoiceSmall` 亦可用）
+- 免费 Rate Limit 具体数字：登录控制台 → 模型广场 → 对应 ASR 模型查看
 - API Key 只从 `ASR_API_KEY` 环境变量读取，不写入脚本
+
+---
+
+## 同步到课程仓库（`software-engineering`）清单
+
+当笔记属于 NJU《生成式软件工程》（`notes/courses/nju-gen-se/`）并需要同步至 `/home/tan/playground/software-engineering` 时，按以下固定契约执行：
+
+1. **拷贝纯文本转写**：将 `transcripts/<视频名>_extracted.txt` 复制到 `software-engineering/references/第<X>节课-<主题>_转写.txt`。
+2. **输出/更新单份正文**：写入 `software-engineering/docs/lessons/第<X>节课-<主题>.md`，把转写相对路径重写为 `<../../references/第<X>节课-<主题>_转写.txt>`（不可残留跨仓库 `../../../transcripts/` 路径或 `file://`），并补充 `同步日期` 与 `关联阅读`。
+3. **更新索引与回链**：
+   - 在 `software-engineering/README.md` 同步更新「知识体系」「阅读路线（路线一/路线二）」「课程笔记」「图表与参考资料」与 Mermaid 演进图；
+   - 更新前一已收录课次的 `关联阅读` 顺序链接。
+4. **术语表同步与去重**：将本讲新增核心术语追加至 `software-engineering/docs/glossary/专业词汇与术语表.md`（先检索避免与已有词条重复），并同步补充到 `software-engineering/docs/glossary/glossary.html`（含 `ipa` 与 7 个标准分类之一）。
+5. **运行双校验门禁**：
+   ```bash
+   python3 /home/tan/playground/software-engineering/scripts/check_links.py
+   python3 /home/tan/playground/software-engineering/scripts/check_glossary.py
+   ```
 
 ---
 
